@@ -1,5 +1,5 @@
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QGroupBox
-from PyQt5.QtCore import pyqtSignal
+from PyQt5.QtCore import pyqtSignal, Qt
 
 class SavedConfigsWidget(QWidget):
     configLoaded = pyqtSignal(dict)  # Signal emitted when a config is loaded
@@ -41,7 +41,13 @@ class SavedConfigsWidget(QWidget):
             self.group_layout.addWidget(lbl)
             return
 
-        for i, cfg in enumerate(saved):
+        # Sort: Favorites first, then by index (preserved via enumerate)
+        # We need original indices to call manager methods correctly
+        indexed_saved = list(enumerate(saved))
+        # Sort key: is_favorite (descending/True first), then original index (ascending)
+        indexed_saved.sort(key=lambda x: (not x[1].get('is_favorite', False), x[0]))
+
+        for i, cfg in indexed_saved:
             if 'name' in cfg and cfg['name']:
                 btn_text = cfg['name']
             else:
@@ -51,6 +57,19 @@ class SavedConfigsWidget(QWidget):
                 btn_text = f"Config {i+1}: {w}x{d}x{h}"
             
             row = QHBoxLayout()
+            
+            # Favorite Button (Star)
+            is_fav = cfg.get('is_favorite', False)
+            star_char = "★" if is_fav else "☆"
+            fav_btn = QPushButton(star_char)
+            fav_btn.setObjectName("FavButton")
+            fav_btn.setFixedWidth(30)
+            fav_btn.setCursor(Qt.PointingHandCursor)
+            fav_btn.setCheckable(True)
+            fav_btn.setChecked(is_fav)
+            
+            fav_btn.clicked.connect(lambda checked, idx=i: self.toggle_favorite(idx))
+            row.addWidget(fav_btn)
             
             # Load Button
             btn = QPushButton(btn_text)
@@ -64,12 +83,17 @@ class SavedConfigsWidget(QWidget):
             row.addWidget(del_btn)
             
             self.group_layout.addLayout(row)
+
             
     def load_config(self, config):
         self.configLoaded.emit(config)
         
     def delete_config(self, index):
         if self.config_manager.delete_config(index):
+            self.refresh()
+
+    def toggle_favorite(self, index):
+        if self.config_manager.toggle_favorite(index):
             self.refresh()
 
     def add_widget(self, widget):

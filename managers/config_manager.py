@@ -63,6 +63,19 @@ class ConfigManager:
                 print(f"Error deleting config: {e}")
         return False
 
+    def toggle_favorite(self, index):
+        """Toggle favorite status of configuration at index."""
+        saved = self.get_saved_configs()
+        if 0 <= index < len(saved):
+            saved[index]['is_favorite'] = not saved[index].get('is_favorite', False)
+            try:
+                with open(self.saved_file, "w") as f:
+                    json.dump(saved, f)
+                return True
+            except Exception as e:
+                print(f"Error toggling favorite: {e}")
+        return False
+
     def factory_reset(self):
         """Remove defaults file."""
         if os.path.exists(self.defaults_file):
