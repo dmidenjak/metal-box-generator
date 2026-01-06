@@ -5,7 +5,7 @@ from PyQt5.QtWidgets import (
     QFileDialog, QCheckBox, QMessageBox, QInputDialog
 )
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor
+from PyQt5.QtGui import QColor, QPixmap
 import ezdxf
 
 from models import PanelConfig
@@ -27,7 +27,7 @@ def resource_path(relative_path):
 class BoxConfigurator(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Sheet Metal Box Generator")
+        self.setWindowTitle("Sheet Metal Box Gen")
         self.resize(1600, 1000)
         
         # Init Config Manager
@@ -65,9 +65,37 @@ class BoxConfigurator(QMainWindow):
         main_widget = QWidget()
         main_layout = QHBoxLayout(main_widget)
         
+        # Left Side Layout
+        left_layout = QVBoxLayout()
+
+        # Branding Area (Icon + Text)
+        branding_layout = QHBoxLayout()
+        branding_layout.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        branding_layout.setContentsMargins(0, 0, 0, 10) # bottom margin
+
+        # Icon
+        icon_path = resource_path("assets/box_icon.png")
+        if os.path.exists(icon_path):
+            icon_label = QLabel()
+            pixmap = QPixmap(icon_path)
+            scaled_pixmap = pixmap.scaled(48, 48, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            icon_label.setPixmap(scaled_pixmap)
+            branding_layout.addWidget(icon_label)
+
+        # Text Logo
+        logo_label = QLabel("METAL\nBOX")
+        logo_label.setObjectName("AppLogo")
+        logo_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        # Remove margin-bottom from style if layout handles it, but style is fine
+        branding_layout.addWidget(logo_label)
+        
+        left_layout.addLayout(branding_layout)
+        
         # Left Side Controls
         self.controls = self._create_controls()
-        main_layout.addWidget(self.controls, 1)
+        left_layout.addWidget(self.controls, 1) # Give 1 stretch to controls
+        
+        main_layout.addLayout(left_layout, 1) # Add left layout to main
         
         # Right Side Tabs (Preview)
         self.tabs = QTabWidget()

@@ -103,7 +103,8 @@ QTabWidget::pane {
 QTabBar::tab {
     background: #2b2b36;
     border: 1px solid #45454e;
-    padding: 8px 20px;
+    padding: 10px 24px; /* Increased padding */
+    min-width: 120px; /* Ensure enough width */
     margin-right: 2px;
     border-top-left-radius: 4px;
     border-top-right-radius: 4px;
@@ -192,4 +193,34 @@ QGraphicsView#PreviewView {
 QLabel#EmptyStateLabel {
     color: gray;
     font-style: italic;
+}
+
+/* Application Logo */
+QLabel#AppLogo {
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 24px;
+    font-weight: 900;
+    color: #80cbc4;
+    padding: 10px;
+    background: transparent;
+    margin-bottom: 20px;
+    margin-bottom: 20px;
+    letter-spacing: 2px;
+}
+
+/* Favorite Button (Star) */
+QPushButton#FavButton {
+    color: #555; /* Default gray (unfav) */
+    font-size: 20px;
+    font-weight: normal;
+    border: none;
+    background: transparent;
+    padding: 0;
+}
+QPushButton#FavButton:checked {
+    color: #FFD700; /* Gold (fav) */
+    font-weight: 900;
+}
+QPushButton#FavButton:hover {
+    color: #FFEA00; /* Brighter gold on hover regardless of state */
 }

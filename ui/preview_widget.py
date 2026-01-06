@@ -102,6 +102,10 @@ class PreviewWidget(QWidget):
                     
                 self._draw_holes_panel(subcfg, x0+sx, y0+sy, sw, sh)
 
+        # Responsive: Fit content in view
+        self.scene.setSceneRect(self.scene.itemsBoundingRect())
+        self.view.fitInView(self.scene.sceneRect(), Qt.KeepAspectRatio)
+
     def _draw_holes_panel(self, cfg, x0, y0, w, h):
         # ... copy of logic from metalBox ...
         if abs(cfg.hole_offset_left_x) > 1:
@@ -131,3 +135,13 @@ class PreviewWidget(QWidget):
                 xx = x0 + p - 2 + cfg.hole_offset_bottom_x
                 yy = y0 + h - 2 - abs(cfg.hole_offset_bottom_y)
                 self.scene.addEllipse(xx, yy, 4, 4, QPen(Qt.yellow), QBrush(Qt.yellow))
+
+    def resizeEvent(self, event):
+        if self.scene:
+            self.view.fitInView(self.scene.sceneRect(), Qt.KeepAspectRatio)
+        super().resizeEvent(event)
+
+    def showEvent(self, event):
+        if self.scene:
+            self.view.fitInView(self.scene.sceneRect(), Qt.KeepAspectRatio)
+        super().showEvent(event)
