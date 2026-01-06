@@ -1,0 +1,148 @@
+/* Global Settings */
+QWidget {
+    background-color: #1e1e24; /* Darker background */
+    color: #e0e0e0;
+    font-family: 'Segoe UI', 'Roboto', Helvetica, Arial, sans-serif;
+    font-size: 14px;
+}
+
+/* Headers & Labels */
+QLabel {
+    color: #cfd8dc;
+    font-weight: 500;
+}
+QGroupBox {
+    border: 1px solid #45454e;
+    border-radius: 6px;
+    margin-top: 24px;
+    padding-top: 10px;
+    font-weight: bold;
+    color: #80cbc4; /* Teal accent for headers */
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    padding: 0 5px;
+    left: 10px;
+}
+
+/* Inputs (SpinBox, LineEdit) */
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    background-color: #2b2b36;
+    border: 1px solid #45454e;
+    border-radius: 4px;
+    padding: 4px 8px;
+    color: #ffffff;
+    selection-background-color: #80cbc4;
+    selection-color: #000000;
+}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {
+    border: 1px solid #80cbc4; /* Teal focus border */
+}
+
+/* Hide SpinBox Arrows */
+QSpinBox::up-button, QSpinBox::down-button,
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {
+    width: 0px;
+    height: 0px;
+    border: none;
+    background: transparent;
+}
+
+/* Buttons */
+QPushButton {
+    background-color: #80cbc4; /* Teal primary */
+    color: #1e1e24;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-weight: bold;
+    font-size: 13px;
+}
+QPushButton:hover {
+    background-color: #b2dfdb; /* Lighter teal */
+}
+QPushButton:pressed {
+    background-color: #4db6ac;
+}
+QPushButton:disabled {
+    background-color: #454555;
+    color: #777;
+}
+
+/* Visual Panel Selector Buttons */
+QPushButton#PanelBtn {
+    background-color: #2b2b36;
+    color: #e0e0e0;
+    border: 2px solid #45454e;
+    border-radius: 8px;
+    font-size: 14px;
+    padding: 0; 
+    /* Square-ish look handled by fixed size in python, but here we set base format */
+}
+QPushButton#PanelBtn:checked {
+    background-color: #80cbc4; /* Active Teal */
+    color: #1e1e24;
+    border-color: #80cbc4;
+}
+QPushButton#PanelBtn:hover:!checked {
+    border-color: #80cbc4;
+}
+
+/* Specific button overrides if needed */
+QPushButton#ExportBtn {
+    background-color: #ffb74d; /* Orange for export */
+}
+
+/* Tabs */
+QTabWidget::pane {
+    border: 1px solid #45454e;
+    background: #1e1e24;
+    border-radius: 6px;
+}
+QTabBar::tab {
+    background: #2b2b36;
+    border: 1px solid #45454e;
+    padding: 8px 20px;
+    margin-right: 2px;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    color: #999;
+}
+QTabBar::tab:selected {
+    background: #80cbc4;
+    color: #1e1e24;
+    font-weight: bold;
+}
+QTabBar::tab:hover:!selected {
+    background: #3a3a45;
+}
+
+/* Checkboxes */
+QCheckBox {
+    spacing: 8px;
+    color: #e0e0e0;
+}
+QCheckBox::indicator {
+    width: 18px;
+    height: 18px;
+    background: #2b2b36;
+    border: 1px solid #555;
+    border-radius: 3px;
+}
+QCheckBox::indicator:checked {
+    background: #80cbc4;
+    border-color: #80cbc4;
+    image: url(:/icons/check.png); /* Native check, or just color */
+}
+
+/* Scrollbars (Optional, for Windows usually automatic, but can be styled) */
+QScrollBar:vertical {
+    background: #1e1e24;
+    width: 12px;
+}
+QScrollBar::handle:vertical {
+    background: #555;
+    min-height: 20px;
+    border-radius: 6px;
+}
