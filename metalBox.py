@@ -2,35 +2,36 @@ import sys, os, json
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QComboBox, QGroupBox, QGridLayout, QSpinBox, QDoubleSpinBox, QTabWidget,
-    QFileDialog, QCheckBox, QMessageBox, QGraphicsScene, QGraphicsView, QGraphicsRectItem, QGraphicsSimpleTextItem, QDialog, QListWidget, QListWidgetItem
+    QFileDialog, QCheckBox, QMessageBox, QInputDialog
 )
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QPen, QBrush, QFont, QColor
+from PyQt5.QtGui import QColor
 import ezdxf
 
 from models import PanelConfig
 from logic import split_panel, calc_hole_positions
 from dialogs import PanelConfigDialog
 
+# New Imports
+from managers.config_manager import ConfigManager
+from ui.saved_configs_widget import SavedConfigsWidget
+from ui.preview_widget import PreviewWidget
+
 def resource_path(relative_path):
-    """ Get absolute path to resource, works for dev and for PyInstaller """
     try:
-        # PyInstaller creates a temp folder and stores path in _MEIPASS
         base_path = sys._MEIPASS
     except Exception:
         base_path = os.path.abspath(".")
-
     return os.path.join(base_path, relative_path)
 
 class BoxConfigurator(QMainWindow):
     def __init__(self):
-
-
-
         super().__init__()
         self.setWindowTitle("Sheet Metal Box Generator")
         self.resize(1600, 1000)
-        self.default_filename = "sheetbox_defaults.json"
+        
+        # Init Config Manager
+        self.config_manager = ConfigManager()
         
         # Load Stylesheet
         qss_path = resource_path("styles.qss")
@@ -42,8 +43,13 @@ class BoxConfigurator(QMainWindow):
             
         self._init_defaults()
         self._create_panel_configs()
-        self.load_defaults()
+        
         self._init_ui()
+        
+        # Load defaults through manager
+        defaults = self.config_manager.load_defaults()
+        if defaults:
+            self.load_config(defaults)
 
     def _init_defaults(self):
         self.box_width = 500
@@ -58,13 +64,20 @@ class BoxConfigurator(QMainWindow):
     def _init_ui(self):
         main_widget = QWidget()
         main_layout = QHBoxLayout(main_widget)
+        
+        # Left Side Controls
         self.controls = self._create_controls()
         main_layout.addWidget(self.controls, 1)
+        
+        # Right Side Tabs (Preview)
         self.tabs = QTabWidget()
-        self.tabs.addTab(self._create_preview_tab(), "2D Preview")
+        self.preview_widget = PreviewWidget(self) # Pass self for data access
+        self.tabs.addTab(self.preview_widget, "2D Preview")
+        
         main_layout.addWidget(self.tabs, 3)
         self.setCentralWidget(main_widget)
-        self.update_preview()
+        
+        self.preview_widget.update_preview()
 
     def _create_controls(self):
         group = QGroupBox("Box Parameters")
@@ -97,11 +110,6 @@ class BoxConfigurator(QMainWindow):
         grid_sel = QGridLayout()
         grid_sel.setSpacing(10)
         
-        # Layout: 
-        #       Top(0,1)
-        # Left(1,0) Front(1,1) Right(1,2) Back(1,3)
-        #       Bottom(2,1)
-        
         positions = {
             "Top":    (0, 1),
             "Left":   (1, 0),
@@ -115,7 +123,7 @@ class BoxConfigurator(QMainWindow):
             btn = QPushButton(name)
             btn.setCheckable(True)
             btn.setObjectName("PanelBtn")
-            btn.setFixedSize(80, 80)
+            btn.setFixedSize(80, 80) # Keep hardcoded size logic or move to stylesheet completely if feasible
             grid_sel.addWidget(btn, r, c)
             self.panel_buttons[name] = btn
             
@@ -130,7 +138,7 @@ class BoxConfigurator(QMainWindow):
         save_btn.clicked.connect(self.save_defaults)
         layout.addWidget(save_btn)
         refresh_btn = QPushButton("Refresh Preview")
-        refresh_btn.clicked.connect(self.update_preview)
+        refresh_btn.clicked.connect(lambda: self.preview_widget.update_preview())
         layout.addWidget(refresh_btn)
         
         dxf_btn = QPushButton("Export All Panels as DXF")
@@ -138,10 +146,17 @@ class BoxConfigurator(QMainWindow):
         layout.addWidget(dxf_btn)
         
         reset_btn = QPushButton("Factory Reset")
-        reset_btn.setStyleSheet("background-color: #ff5252; color: white;") # Warning color
+        reset_btn.setObjectName("WarningBtn")
         reset_btn.clicked.connect(self.reset_to_defaults)
         layout.addWidget(reset_btn)
+
+        layout.addSpacing(10)
         
+        # Saved Configs Widget
+        self.saved_configs_widget = SavedConfigsWidget(self.config_manager)
+        self.saved_configs_widget.configLoaded.connect(self.load_config)
+        layout.addWidget(self.saved_configs_widget)
+
         layout.addStretch()
         return group
 
@@ -155,19 +170,7 @@ class BoxConfigurator(QMainWindow):
         configs = [self.panels[name] for name in selected_names]
         dlg = PanelConfigDialog(self, configs)
         if dlg.exec_():
-            self.update_preview()
-
-    def _create_preview_tab(self):
-        widget = QWidget()
-        layout = QVBoxLayout(widget)
-        label = QLabel("Flat Layout Preview (splits/overlaps/joints/holes live)")
-        label.setStyleSheet("font-size: 18px; font-weight: bold; margin-bottom: 8px;")
-        layout.addWidget(label)
-        self.scene = QGraphicsScene()
-        self.view = QGraphicsView(self.scene)
-        self.view.setStyleSheet("background: #111118; border-radius: 16px;")
-        layout.addWidget(self.view, 1)
-        return widget
+            self.preview_widget.update_preview()
 
     def _panel_geometry(self, name):
         if name in ("Front", "Back"):
@@ -182,150 +185,25 @@ class BoxConfigurator(QMainWindow):
         self.box_width = self.width_box.value()
         self.box_depth = self.depth_box.value()
         self.box_height = self.height_box.value()
-        self.update_preview()
-
-    def update_preview(self):
-        self.scene.clear()
-        gap = 60
-        
-        # Dimensions shortcuts
-        W = self.box_width
-        D = self.box_depth
-        H = self.box_height
-        
-        # Calculate absolute positions (X, Y)
-        # Row 0: Top (above Front)
-        y_top = 0
-        # Row 1: Left, Front, Right, Back
-        y_mid = D + gap
-        # Row 2: Bottom (below Front)
-        y_bot = D + gap + H + gap
-        
-        # Cols
-        x_left = 0
-        x_front = D + gap
-        x_right = D + gap + W + gap
-        x_back = D + gap + W + gap + D + gap
-        
-        positions = {
-            "Top":    (x_front, y_top),
-            "Left":   (x_left,  y_mid),
-            "Front":  (x_front, y_mid),
-            "Right":  (x_right, y_mid),
-            "Back":   (x_back,  y_mid),
-            "Bottom": (x_front, y_bot)
-        }
-        
-        color_list = {
-            "Top": QColor("#FFD600"), "Left": QColor("#FF9200"), "Front": QColor("#80FFD1"),
-            "Right": QColor("#FFD6A5"), "Back": QColor("#C7FF00"), "Bottom": QColor("#FFF0A5")
-        }
-        
-        for name, (x0, y0) in positions.items():
-            cfg = self.panels[name]
-            w, h = self._panel_geometry(name)
-            subpanels = split_panel(w, h, cfg)
-            for subname, subcfg, sx, sy, sw, sh, overlaps in subpanels:
-                # Only draw overlaps for splits
-                pen_overlap = QPen(QColor("#FFC100"), 2, Qt.DashDotLine)
-                # Draw overlap if needed (left/right/top/bottom)
-                for direction in overlaps:
-                    if direction == 'left':
-                        self.scene.addRect(x0+sx-subcfg.overlap_width, y0+sy, subcfg.overlap_width, sh, pen_overlap)
-                    elif direction == 'right':
-                        self.scene.addRect(x0+sx+sw, y0+sy, subcfg.overlap_width, sh, pen_overlap)
-                    elif direction == 'top':
-                        self.scene.addRect(x0+sx, y0+sy-subcfg.overlap_width, sw, subcfg.overlap_width, pen_overlap)
-                    elif direction == 'bottom':
-                        self.scene.addRect(x0+sx, y0+sy+sh, sw, subcfg.overlap_width, pen_overlap)
-                # Main rect
-                rect = QGraphicsRectItem(x0+sx, y0+sy, sw, sh)
-                rect.setPen(QPen(color_list[name], 2))
-                rect.setBrush(QBrush(QColor(40, 40, 40)))
-                self.scene.addItem(rect)
-                # Label Text
-                txt = f"{subname}\n{int(sw)}x{int(sh)} mm"
-                text_item = QGraphicsSimpleTextItem(txt)
-                text_item.setBrush(QBrush(Qt.white)) # White text
-                font = QFont("Segoe UI", 12, QFont.Bold)
-                text_item.setFont(font)
-                
-                # Center text
-                br = text_item.boundingRect()
-                center_x = x0 + sx + sw / 2
-                center_y = y0 + sy + sh / 2
-                text_item.setPos(center_x - br.width() / 2, center_y - br.height() / 2)
-                
-                self.scene.addItem(text_item)
-                # Draw splits (in subpanel frame)
-                for xs in subcfg.vertical_splits:
-                    self.scene.addLine(x0+sx+xs, y0+sy, x0+sx+xs, y0+sy+sh, QPen(Qt.yellow, 1, Qt.DashLine))
-                for ys in subcfg.horizontal_splits:
-                    self.scene.addLine(x0+sx, y0+sy+ys, x0+sx+sw, y0+sy+ys, QPen(Qt.yellow, 1, Qt.DashLine))
-                self._draw_holes_panel(subcfg, x0+sx, y0+sy, sw, sh)
+        self.preview_widget.update_preview()
 
     def reset_to_defaults(self):
         reply = QMessageBox.question(self, 'Reset Confirmation', 
                                      "Are you sure you want to reset all settings and panels to factory defaults?",
                                      QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if reply == QMessageBox.Yes:
-            # Remove defaults file if exists
-            if os.path.exists(self.default_filename):
-                try:
-                    os.remove(self.default_filename)
-                except Exception as e:
-                    print(f"Error removing defaults file: {e}")
-                    
-            self._init_defaults()
-            self._create_panel_configs()
-            # Update UI to reflect defaults
-            self.width_box.setValue(self.box_width)
-            self.depth_box.setValue(self.box_depth)
-            self.height_box.setValue(self.box_height)
-            # Reset visual selection
-            for btn in self.panel_buttons.values():
-                btn.setChecked(False)
-            self.update_preview()
-
-    def _draw_holes_panel(self, cfg, x0, y0, w, h):
-        # Draw holes always moving INWARDS from the edge
-        # We use abs() to ensure positive indentation regardless of user input sign
-        
-        # LEFT Edge (indent is x, shift is y)
-        if abs(cfg.hole_offset_left_x) > 1: # Only draw if offset > 1mm to avoid dots on line
-            pts = calc_hole_positions(h)
-            for p in pts:
-                # Move Right (+) from Left edge
-                xx = x0 - 2 + abs(cfg.hole_offset_left_x)
-                yy = y0 + p - 2 + cfg.hole_offset_left_y
-                self.scene.addEllipse(xx, yy, 4, 4, QPen(Qt.yellow), QBrush(Qt.yellow))
-
-        # RIGHT Edge (indent is x, shift is y)
-        if abs(cfg.hole_offset_right_x) > 1:
-            pts = calc_hole_positions(h)
-            for p in pts:
-                # Move Left (-) from Right edge
-                xx = x0 + w - 2 - abs(cfg.hole_offset_right_x)
-                yy = y0 + p - 2 + cfg.hole_offset_right_y
-                self.scene.addEllipse(xx, yy, 4, 4, QPen(Qt.yellow), QBrush(Qt.yellow))
-
-        # TOP Edge (indent is y, shift is x)
-        if abs(cfg.hole_offset_top_y) > 1:
-            pts = calc_hole_positions(w)
-            for p in pts:
-                # Move Down (+) from Top edge
-                xx = x0 + p - 2 + cfg.hole_offset_top_x
-                yy = y0 - 2 + abs(cfg.hole_offset_top_y)
-                self.scene.addEllipse(xx, yy, 4, 4, QPen(Qt.yellow), QBrush(Qt.yellow))
-
-        # BOTTOM Edge (indent is y, shift is x)
-        if abs(cfg.hole_offset_bottom_y) > 1:
-            pts = calc_hole_positions(w)
-            for p in pts:
-                # Move Up (-) from Bottom edge
-                xx = x0 + p - 2 + cfg.hole_offset_bottom_x
-                yy = y0 + h - 2 - abs(cfg.hole_offset_bottom_y)
-                self.scene.addEllipse(xx, yy, 4, 4, QPen(Qt.yellow), QBrush(Qt.yellow))
+            if self.config_manager.factory_reset():
+                self._init_defaults()
+                self._create_panel_configs()
+                # Update UI to reflect defaults
+                self.width_box.setValue(self.box_width)
+                self.depth_box.setValue(self.box_depth)
+                self.height_box.setValue(self.box_height)
+                # Reset visual selection
+                for btn in self.panel_buttons.values():
+                    btn.setChecked(False)
+                self.preview_widget.update_preview()
+            # Note: Do we want to clear saved configs? No, usually factory reset is about current settings.
 
     def export_all_dxf(self):
         folder = QFileDialog.getExistingDirectory(self, "Select Folder to Export DXFs")
@@ -361,6 +239,15 @@ class BoxConfigurator(QMainWindow):
 
                     r = subcfg.hole_diameter / 2
 
+                    # Reuse logic? or keep as is? 
+                    # Ideally this DXF export logic should also move to a manager or utility.
+                    # For now keep here as Refactoring Codebase task focused on Saved Configs & structure.
+                    
+                    # ... hole drawing similar to preview ...
+                    
+                    # Logic is slightly different due to DXF vs GraphicsScene coordinates
+                    # keeping as is for now.
+
                     # TOP
                     for p in calc_positions(sw):
                         x = left + p + subcfg.hole_offset_top_x
@@ -393,31 +280,52 @@ class BoxConfigurator(QMainWindow):
                 print(f"Error exporting {name}: {e}")
         QMessageBox.information(self, "Export", "DXFs exported with holes and overlaps.")
 
-    # --- Defaults ---
-    def save_defaults(self):
-        obj = {
+    def get_current_config(self):
+        return {
             "box_width": self.box_width,
             "box_depth": self.box_depth,
             "box_height": self.box_height,
             "panels": {k: v.as_dict() for k, v in self.panels.items()}
         }
-        with open(self.default_filename, "w") as f:
-            json.dump(obj, f)
-        QMessageBox.information(self, "Defaults", "Current settings saved as default.")
 
-    def load_defaults(self):
-        if os.path.exists(self.default_filename):
-            try:
-                with open(self.default_filename, "r") as f:
-                    obj = json.load(f)
-                self.box_width = obj.get("box_width", self.box_width)
-                self.box_depth = obj.get("box_depth", self.box_depth)
-                self.box_height = obj.get("box_height", self.box_height)
-                for k, v in obj.get("panels", {}).items():
-                    if k in self.panels:
-                        self.panels[k].from_dict(v)
-            except Exception as e:
-                print("Could not load defaults:", e)
+    def save_defaults(self):
+        name, ok = QInputDialog.getText(self, "Save Configuration", "Enter configuration name:")
+        if not ok or not name.strip():
+            return
+
+        config = self.get_current_config()
+        
+        # Save as defaults
+        self.config_manager.save_defaults(config)
+        
+        # Save as new preset
+        if self.config_manager.save_new_config(config, name):
+            self.saved_configs_widget.refresh()
+            QMessageBox.information(self, "Defaults", f"Configuration '{name.strip()}' saved.")
+
+    def load_config(self, obj):
+        try:
+            self.box_width = obj.get("box_width", self.box_width)
+            self.box_depth = obj.get("box_depth", self.box_depth)
+            self.box_height = obj.get("box_height", self.box_height)
+            for k, v in obj.get("panels", {}).items():
+                if k in self.panels:
+                    self.panels[k].from_dict(v)
+            
+            # Update UI controls
+            self.width_box.blockSignals(True)
+            self.depth_box.blockSignals(True)
+            self.height_box.blockSignals(True)
+            self.width_box.setValue(self.box_width)
+            self.depth_box.setValue(self.box_depth)
+            self.height_box.setValue(self.box_height)
+            self.width_box.blockSignals(False)
+            self.depth_box.blockSignals(False)
+            self.height_box.blockSignals(False)
+            
+            self.preview_widget.update_preview()
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"Could not load config: {e}")
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

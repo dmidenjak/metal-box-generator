@@ -146,3 +146,50 @@ QScrollBar::handle:vertical {
     min-height: 20px;
     border-radius: 6px;
 }
+
+/* --- Refactored Hardcoded Styles --- */
+
+/* Warning/Reset Button */
+QPushButton#WarningBtn {
+    background-color: #ff5252;
+    color: white;
+}
+QPushButton#WarningBtn:hover {
+    background-color: #ff867c;
+}
+
+/* Delete Config Button (Small X) */
+QPushButton#DeleteConfigBtn {
+    background-color: #555;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 10px;
+    max-width: 20px;
+    max-height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+}
+QPushButton#DeleteConfigBtn:hover {
+    background-color: #777;
+}
+
+/* Preview Header Label */
+QLabel#PreviewHeaderLabel {
+    font-size: 18px;
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+/* Graphics View Area */
+QGraphicsView#PreviewView {
+    background: #111118;
+    border-radius: 16px;
+}
+
+/* Empty State Label (Saved Configs) */
+QLabel#EmptyStateLabel {
+    color: gray;
+    font-style: italic;
+}

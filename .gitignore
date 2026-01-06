@@ -40,3 +40,4 @@ panelcfg_*.json
 
 # VS Code
 .vscode/
+saved_configs.json
